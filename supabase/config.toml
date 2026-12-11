@@ -1,0 +1,7 @@
+project_id = "perfumedia"
+
+[functions.scento]
+verify_jwt = true
+
+[functions.delete-account]
+verify_jwt = true

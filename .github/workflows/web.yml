@@ -1,0 +1,56 @@
+# Compila a versão web do Flutter e publica no GitHub Pages a cada push na main.
+# Secrets necessários (Settings → Secrets and variables → Actions):
+#   SUPABASE_URL       ex.: https://abcd1234.supabase.co
+#   SUPABASE_ANON_KEY  a "anon public key" do projeto (é pública, pode ir no app)
+name: Publicar app web
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      # Gera os arquivos que faltam do projeto web sem apagar os nossos (web/index.html, ícones, manifest)
+      - run: flutter create . --platforms web --project-name perfumedia
+      - run: rm -rf test
+      - run: flutter pub get
+
+      - name: Compilar
+        run: >
+          flutter build web --release
+          --base-href "/${{ github.event.repository.name }}/"
+          --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }}
+          --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
